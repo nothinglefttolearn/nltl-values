@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Check that __version__ is not lower than the latest release tag.
+
+    scripts/check-version           # check, and say what merging will do
+    scripts/check-version --print   # print __version__ and exit
+
+__version__ in python/nltl_values/__init__.py is the version the next tag
+will have. The release workflow tags vX.Y.Z when it reaches main with no
+such tag yet, so:
+
+  - higher than the latest tag: merging releases it
+  - equal to the latest tag: merging releases nothing (fine for changes
+    that need no release)
+  - lower than the latest tag: an error, since it would never be released
+
+Needs the repo's tags: run `git fetch --tags` first. CI checks out with
+full history so the tags are present.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+INIT = ROOT / "python" / "nltl_values" / "__init__.py"
+SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+
+def current_version() -> str:
+    m = re.search(r'^__version__ = "([^"]*)"$', INIT.read_text("utf-8"), re.M)
+    if not m:
+        sys.exit(f"check-version: no __version__ line in {INIT.relative_to(ROOT)}")
+    if not SEMVER.fullmatch(m.group(1)):
+        sys.exit(f"check-version: __version__ {m.group(1)!r} is not X.Y.Z")
+    return m.group(1)
+
+
+def _key(v: str) -> tuple[int, int, int]:
+    return tuple(int(p) for p in SEMVER.fullmatch(v).groups())  # type: ignore[union-attr]
+
+
+def latest_tag() -> str | None:
+    out = subprocess.run(
+        ["git", "tag", "--list", "v*"], cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout.split()
+    versions = [t[1:] for t in out if SEMVER.fullmatch(t[1:])]
+    return max(versions, key=_key) if versions else None
+
+
+def main() -> int:
+    version = current_version()
+    if "--print" in sys.argv[1:]:
+        print(version)
+        return 0
+    latest = latest_tag()
+    if latest is None:
+        print("check-version: no vX.Y.Z tags found: run `git fetch --tags`", file=sys.stderr)
+        return 1
+    if _key(version) < _key(latest):
+        print(
+            f"check-version: __version__ {version} is lower than the latest tag v{latest}.\n"
+            f"  Set it to the next version (see Versioning in README.md) and update the README pins.",
+            file=sys.stderr,
+        )
+        return 1
+    if version == latest:
+        print(f"ok: __version__ {version} is already tagged; merging releases nothing")
+    else:
+        print(f"ok: __version__ {version} is newer than v{latest}; merging tags v{version}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

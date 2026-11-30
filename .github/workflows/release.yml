@@ -1,0 +1,40 @@
+name: release
+
+# On every push to main (a merged PR), run the checks, then tag
+# v<__version__> if that tag does not exist yet. A PR that leaves
+# __version__ unchanged releases nothing.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+
+  tag:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag the release
+        run: |
+          tag="v$(scripts/check-version --print)"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists; nothing to release"
+            exit 0
+          fi
+          scripts/check-version
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "$tag"
+          echo "Tagged $tag at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

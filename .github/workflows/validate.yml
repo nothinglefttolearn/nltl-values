@@ -1,10 +1,12 @@
 name: validate
 
+# Pushes to main run these checks through release.yml, which tags a release
+# only if they pass.
 on:
   push:
-    branches: [main]
     tags: ["v*"]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -14,9 +16,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags, for check-version
       - uses: astral-sh/setup-uv@v5
       - run: scripts/validate
+      - run: scripts/check-version
       - run: scripts/build-css --check
+      - run: scripts/build-icons --check
 
   go:
     runs-on: ubuntu-latest
