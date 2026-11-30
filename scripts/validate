@@ -13,10 +13,12 @@ Checks beyond the schemas:
   - every color alias points at an existing color token, with no cycles
   - shape names are unique and match their file name
   - nothing unexpected sits in tokens/ or shapes/
+  - every nltl-values@vX.Y.Z pin in README.md matches __version__
 """
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -101,6 +103,21 @@ def check_aliases(values: dict, rel: str, errors: list[str]) -> None:
             value = values[target]
 
 
+def check_version_pins(errors: list[str]) -> None:
+    """README examples must pin the version the next tag will have."""
+    init = (ROOT / "python" / "nltl_values" / "__init__.py").read_text(encoding="utf-8")
+    m = re.search(r'^__version__ = "([^"]*)"$', init, re.M)
+    if not m:
+        errors.append("python/nltl_values/__init__.py: no __version__ line")
+        return
+    version = m.group(1)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for n, line in enumerate(readme.splitlines(), 1):
+        for pin in re.findall(r"nltl-values@v(\d+\.\d+\.\d+)", line):
+            if pin != version:
+                errors.append(f"README.md:{n}: pins v{pin} but __version__ is {version}")
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -135,6 +152,8 @@ def main() -> int:
             errors.append(f"{rel}: duplicate shape name {name!r} (also in {owners[name].relative_to(ROOT)})")
         else:
             owners[name] = path
+
+    check_version_pins(errors)
 
     if errors:
         print(f"validation failed ({len(errors)} problem(s)):", file=sys.stderr)

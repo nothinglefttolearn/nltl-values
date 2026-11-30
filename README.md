@@ -163,9 +163,12 @@ Releases are git tags `vX.Y.Z` ([semver](https://semver.org)). The tag is the ve
 
 ### Releasing
 
-1. Merge changes to `main` with CI green.
-2. Set `__version__` in `python/nltl_values/__init__.py` to the new version.
-3. `git tag vX.Y.Z && git push origin vX.Y.Z`
+Merging to `main` releases automatically. `__version__` in `python/nltl_values/__init__.py` is the version the next tag will have:
+
+1. In the PR, set `__version__` to the next version and update every `nltl-values@vX.Y.Z` pin in this README to match. CI fails if a pin disagrees with `__version__` (`scripts/validate`) or if `__version__` is lower than the latest tag (`scripts/check-version`).
+2. Merge. The `release` workflow runs every check on `main` and, if they pass and tag `vX.Y.Z` does not exist yet, creates and pushes it.
+
+A PR that leaves `__version__` at the latest tag releases nothing. Do not push tags by hand.
 
 ## Developing
 
@@ -173,6 +176,7 @@ Releases are git tags `vX.Y.Z` ([semver](https://semver.org)). The tag is the ve
 scripts/validate                         # needs uv; or: pip install jsonschema && python3 scripts/validate
 scripts/build-css                        # regenerate css/nltl-values.css after changing tokens
 scripts/build-icons                      # regenerate icons/ after changing the face shape or brand.primary
+scripts/check-version                    # __version__ is not below the latest tag (run git fetch --tags first)
 go test ./...
 uv venv && uv pip install . && .venv/bin/python -m unittest discover -s python/tests
 ```

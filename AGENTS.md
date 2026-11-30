@@ -8,11 +8,12 @@ Shared static values for nltl repos: color and font tokens, named shapes, a gene
 scripts/validate          # schemas and cross-file checks (needs uv)
 scripts/build-css         # regenerate css/nltl-values.css from tokens/
 scripts/build-icons       # regenerate icons/ from shapes/face.json and brand.primary
+scripts/check-version     # __version__ is not below the latest tag (git fetch --tags first)
 go test ./...
 uv venv && uv pip install . && .venv/bin/python -m unittest discover -s python/tests
 ```
 
-CI runs `scripts/validate`, `scripts/build-css --check`, `scripts/build-icons --check`, gofmt, `go vet`, the Go tests and the Python tests.
+CI runs `scripts/validate`, `scripts/check-version`, `scripts/build-css --check`, `scripts/build-icons --check`, gofmt, `go vet`, the Go tests and the Python tests.
 
 ## Rules
 
@@ -23,23 +24,23 @@ CI runs `scripts/validate`, `scripts/build-css --check`, `scripts/build-icons --
 
 ## Before opening a PR: version numbers
 
-Every PR must leave the repo ready to be tagged as soon as it merges. Releases are git tags `vX.Y.Z`; the tag is the version for every language.
+Merging to `main` tags a release automatically: the `release` workflow tags `v<__version__>` if that tag does not exist yet. So every PR must set the version the merge should release. Releases are git tags `vX.Y.Z`; the tag is the version for every language.
 
 1. **Find the next version.** Get the latest tag with `git fetch --tags && git tag --sort=-v:refname | head -1`, then bump it by semver, following the Versioning section of `README.md`:
    - patch: a value changes without changing its meaning
    - minor: something is added (token, shape, icon size, accessor)
    - major: something is removed or renamed, or a format or API changes
 
-   If several unreleased PRs are open, coordinate so each version is used once. If unsure which bump applies, ask.
+   If the change needs no release (docs, CI), leave `__version__` at the latest tag. If several unreleased PRs are open, coordinate so each version is used once. If unsure which bump applies, ask.
 2. **Update every version reference to that version:**
    - `__version__` in `python/nltl_values/__init__.py` (written without the `v`, e.g. `"0.7.0"`)
    - every `nltl-values@vX.Y.Z` pin in `README.md`: the `go get`, `pip install`, CSS and favicon examples
-3. **Check that nothing was missed.** Every line this prints must show the new version:
+3. **Check that nothing was missed.** `scripts/validate` fails if a README pin differs from `__version__`, and `scripts/check-version` fails if `__version__` is lower than the latest tag and says what merging will release. To list every reference by eye:
 
    ```sh
    grep -rnE '__version__ =|nltl-values@v[0-9]' --exclude-dir=.git --exclude=AGENTS.md .
    ```
 
-4. **Say it in the PR description:** state the version to tag after merging (e.g. "Tag `v0.7.0` after merge") and why that bump applies.
+4. **Say it in the PR description:** state the version merging will release (e.g. "Releases `v0.7.0` on merge") or that it releases nothing, and why that bump applies.
 
-Do not create or push the tag yourself; the maintainer tags after merging.
+Never create or push tags yourself; the `release` workflow does it.
