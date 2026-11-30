@@ -15,7 +15,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
-__version__ = "0.1.0"
+__version__ = "0.6.0"
 __all__ = ["Shape", "color", "colors", "font", "fonts", "shape", "shape_names"]
 
 # (x, y) in screen orientation: origin top-left, y increases downward.

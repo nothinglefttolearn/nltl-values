@@ -17,6 +17,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: scripts/validate
       - run: scripts/build-css --check
+      - run: scripts/build-icons --check
 
   go:
     runs-on: ubuntu-latest
